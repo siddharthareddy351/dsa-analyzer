@@ -3,12 +3,10 @@ import { GoogleGenerativeAI } from '@google/generative-ai';
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 
-// 1. SIMPLE IN-MEMORY RATE LIMITER
 const rateLimitMap = new Map<string, { count: number, resetTime: number }>();
 const MAX_REQUESTS = 5; 
 const WINDOW_MS = 60 * 1000; 
 
-// 2. PISTON API LANGUAGE MAPPING (Added C support)
 const PISTON_MAP: Record<string, { lang: string, version: string }> = {
   c: { lang: "c", version: "10.2.0" },
   cpp: { lang: "c++", version: "10.2.0" },
@@ -20,7 +18,6 @@ const PISTON_MAP: Record<string, { lang: string, version: string }> = {
 
 export async function POST(req: Request) {
   try {
-    // --- RATE LIMIT CHECK ---
     const ip = req.headers.get('x-forwarded-for') || 'anonymous';
     const now = Date.now();
     const userLimit = rateLimitMap.get(ip);
@@ -37,7 +34,6 @@ export async function POST(req: Request) {
     const body = await req.json();
     const { code, language } = body;
 
-    // --- LIVE CODE EXECUTION ---
     let rawExecutionOutput = "Code execution skipped or language unsupported.";
     try {
       const pistonLang = PISTON_MAP[language];
@@ -63,24 +59,24 @@ export async function POST(req: Request) {
       rawExecutionOutput = "Failed to connect to execution server.";
     }
 
-    // --- AI ANALYSIS WITH CONTEXT ---
     const systemPrompt = `
       You are a strict, senior FAANG technical interviewer. Analyze the provided ${language} code snippet.
       
-      CRITICAL: I have actually executed the user's code on a secure server. Here is the exact terminal output:
+      CRITICAL: I have executed the user's code on a secure server. Terminal output:
       <terminal_output>
       ${rawExecutionOutput}
       </terminal_output>
       
-      First, auto-detect the likely algorithm problem title and difficulty.
-      Then, factor the terminal output into your analysis (e.g., if it threw an error, point it out. If it ran perfectly, praise it).
-      
-      You MUST return a valid JSON object matching exactly this schema:
+      First, auto-detect the algorithm problem title and difficulty.
+      Then, provide your analysis. You MUST return a valid JSON object matching exactly this schema:
 
       {
         "problemTitle": "Auto-detected problem title",
         "difficulty": "Easy, Medium, or Hard",
         "executionSummary": "A 1-sentence summary of what happened when the code actually ran.",
+        "companies": [
+          { "name": "Company Name", "domain": "Company's main website domain (e.g., google.com, netflix.com)" }
+        ],
         "metrics": {
           "runtime": "Estimated string (e.g., '45ms')",
           "runtimePercentile": estimated number 1-99,
@@ -130,7 +126,7 @@ export async function POST(req: Request) {
     responseText = responseText.replace(/```json/g, '').replace(/```/g, '').trim();
     const reportData = JSON.parse(responseText);
     
-    reportData.rawExecutionOutput = rawExecutionOutput;
+    // DELIBERATELY OMITTED: reportData.rawExecutionOutput = rawExecutionOutput;
     
     return NextResponse.json(reportData);
 

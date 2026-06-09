@@ -3,11 +3,8 @@
 import React, { useState, useEffect, ReactNode } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Editor } from '@monaco-editor/react';
-import { CheckCircle2, Clock, Cpu, BrainCircuit, Code2, AlertTriangle, Lightbulb, Play, Terminal, ArrowLeft, Sparkles, History, Trash2 } from 'lucide-react';
+import { CheckCircle2, Clock, Cpu, BrainCircuit, Code2, AlertTriangle, Lightbulb, Play, Terminal, ArrowLeft, Sparkles, History, Trash2, Building2 } from 'lucide-react';
 
-// ==========================================
-// 1. UI COMPONENTS
-// ==========================================
 function GlowCard({ children, className = '', delay = 0 }: { children: ReactNode; className?: string; delay?: number }) {
   return (
     <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay, ease: "easeOut" }} className={`relative group rounded-2xl bg-surface border border-border p-6 overflow-hidden ${className}`}>
@@ -29,9 +26,9 @@ function AIThinkingLoader() {
   const [currentStep, setCurrentStep] = useState(0);
   const steps = [
     "Compiling code on remote server...", 
-    "Capturing standard output & errors...", 
+    "Analyzing execution footprint...", 
+    "Cross-referencing interview databases...",
     "Evaluating time and space complexity...",
-    "Running edge case heuristics...",
     "Generating interviewer feedback..."
   ];
 
@@ -58,13 +55,10 @@ function AIThinkingLoader() {
   );
 }
 
-// ==========================================
-// 2. MAIN APPLICATION
-// ==========================================
 export default function App() {
   const [view, setView] = useState<'submit' | 'loading' | 'report'>('submit');
   const [language, setLanguage] = useState('python'); 
-  const [code, setCode] = useState('def two_sum(nums, target):\n    # Write your code here...\n    print("Running initial test...")\n    return []\n\n# The server will actually run this!\ntwo_sum([2, 7, 11, 15], 9)');
+  const [code, setCode] = useState('def two_sum(nums, target):\n    # Write your code here...\n    return []\n');
   const [reportData, setReportData] = useState<any>(null);
   const [history, setHistory] = useState<any[]>([]);
 
@@ -94,9 +88,16 @@ export default function App() {
       setView('report');
 
       const historyItem = { id: Date.now(), date: new Date().toLocaleDateString(), language, code, reportData: data };
-      const newHistory = [historyItem, ...history].slice(0, 10);
+      const newHistory = [historyItem, ...history].slice(0, 200);
       setHistory(newHistory);
-      localStorage.setItem('dsa_history', JSON.stringify(newHistory));
+      
+      try {
+        localStorage.setItem('dsa_history', JSON.stringify(newHistory));
+      } catch (e: any) {
+        if (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED') {
+          alert("Your browser's local storage is full! Please clear some older analyses from the sidebar to save new ones.");
+        }
+      }
 
     } catch (error) {
       console.error("Error:", error);
@@ -112,9 +113,8 @@ export default function App() {
     setView('report');
   };
 
-  // --- NEW HISTORY CONTROLS ---
   const deleteHistoryItem = (e: React.MouseEvent, id: number) => {
-    e.stopPropagation(); // Prevents the click from triggering loadHistoryItem
+    e.stopPropagation(); 
     const newHistory = history.filter(item => item.id !== id);
     setHistory(newHistory);
     localStorage.setItem('dsa_history', JSON.stringify(newHistory));
@@ -130,7 +130,6 @@ export default function App() {
   return (
     <div className="flex min-h-screen bg-background text-gray-100 font-sans selection:bg-ai/30 selection:text-white">
       
-      {/* SIDEBAR: Local History */}
       <aside className="w-64 border-r border-border bg-surface p-4 hidden lg:flex flex-col">
         <div className="flex justify-between items-center mb-6">
           <h2 className="text-xl font-bold text-white flex items-center gap-2">
@@ -142,6 +141,8 @@ export default function App() {
             </button>
           )}
         </div>
+        
+        <p className="text-xs text-gray-500 mb-3">{history.length} / 200 saved</p>
         
         <div className="space-y-3 overflow-y-auto flex-1 pr-2 custom-scrollbar">
           {history.length === 0 ? (
@@ -162,8 +163,6 @@ export default function App() {
                     {item.reportData.difficulty}
                   </span>
                 </div>
-
-                {/* Hover Delete Button */}
                 <button 
                   onClick={(e) => deleteHistoryItem(e, item.id)}
                   className="absolute top-0 right-0 h-full px-2 bg-gradient-to-l from-surface via-surface to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-gray-500 hover:text-red-400"
@@ -179,7 +178,6 @@ export default function App() {
 
       <main className="flex-1 overflow-y-auto h-screen">
         
-        {/* VIEW 1: SUBMIT */}
         {view === 'submit' && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="p-4 md:p-8 max-w-6xl mx-auto h-full flex flex-col">
             <header className="mb-8">
@@ -229,10 +227,8 @@ export default function App() {
           </motion.div>
         )}
 
-        {/* VIEW 2: LOADING */}
         {view === 'loading' && <AIThinkingLoader />}
 
-        {/* VIEW 3: REPORT */}
         {view === 'report' && reportData && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="p-4 md:p-8 max-w-6xl mx-auto space-y-8 pb-20">
             
@@ -252,22 +248,11 @@ export default function App() {
                   <Code2 className="w-4 h-4" /> Evaluated as <span className="text-white font-medium uppercase">{language}</span>
                 </p>
               </div>
+              <div className="bg-background border border-border px-4 py-2 rounded-lg text-sm text-gray-300 flex items-center gap-2 shadow-sm">
+                 <Sparkles className="w-4 h-4 text-ai-glow" />
+                 <span className="font-medium italic">{reportData.executionSummary}</span>
+              </div>
             </header>
-
-            {reportData.rawExecutionOutput && (
-              <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="bg-[#0A0A0A] border border-border rounded-xl overflow-hidden shadow-lg">
-                 <div className="bg-surface border-b border-border px-4 py-2 flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-xs font-mono text-gray-400">
-                      <Terminal className="w-3 h-3" /> Live Sandbox Output
-                    </div>
-                 </div>
-                 <div className="p-4 font-mono text-sm overflow-x-auto text-gray-300">
-                   <pre className={reportData.rawExecutionOutput.toLowerCase().includes('error') ? 'text-red-400' : 'text-green-400'}>
-                     {reportData.rawExecutionOutput}
-                   </pre>
-                 </div>
-              </motion.div>
-            )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <GlowCard delay={0.2}>
@@ -332,6 +317,30 @@ export default function App() {
               </div>
 
               <div className="space-y-6">
+                
+                {reportData.companies && reportData.companies.length > 0 && (
+                  <GlowCard delay={0.55}>
+                    <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-4 flex items-center gap-2">
+                      <Building2 className="w-4 h-4 text-blue-400" /> Frequently Asked By
+                    </h3>
+                    <div className="flex flex-wrap gap-3">
+                      {reportData.companies.map((company: any, i: number) => (
+                        <div key={i} className="flex items-center gap-2 px-3 py-2 bg-background border border-border rounded-lg shadow-sm transition-transform hover:-translate-y-0.5">
+                          <img 
+                            src={`https://logo.clearbit.com/${company.domain}`} 
+                            alt={company.name} 
+                            className="w-5 h-5 rounded-sm object-contain bg-white"
+                            onError={(e) => { 
+                              (e.target as HTMLImageElement).src = `https://ui-avatars.com/api/?name=${company.name}&background=333&color=fff&size=64`; 
+                            }} 
+                          />
+                          <span className="text-sm font-medium text-gray-300">{company.name}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </GlowCard>
+                )}
+
                 <GlowCard delay={0.6}>
                   <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-4">Detected Patterns</h3>
                   <div className="flex flex-wrap gap-2">
